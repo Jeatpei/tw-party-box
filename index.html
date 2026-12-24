@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>台灣味聚會＆班級同樂機 — 國小期末同樂會＆過年團康神器</title>
+  <meta name="description" content="免費離線台灣味團康遊戲機 PWA：內建 200+ 台灣國小校園、夜市美食、流行金曲、過年團圓與體育比手畫腳題庫、快問快答＆多人搶答鈴、命運大轉盤與 12 種綜藝爆笑音效！" />
+  <meta name="theme-color" content="#D93829" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Outfit:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="台灣味聚會＆班級同樂機圖示" class="brand-icon" />
+        <div class="brand-text">
+          <h1>台灣味聚會＆班級同樂機</h1>
+          <p class="brand-sub">國小同樂會・體育課雨天備案・過年圍爐一機搞定</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="btn-projector" class="tool-btn" title="大螢幕投影模式">
+          <span>📺</span><span class="btn-label-hide-sm">投影模式</span>
+        </button>
+        <button type="button" id="btn-wakelock" class="tool-btn" title="防止螢幕自動休眠">
+          <span>☀️</span><span class="btn-label-hide-sm">恆亮</span>
+        </button>
+        <button type="button" id="btn-mute" class="tool-btn" title="切換音效靜音">
+          <span id="mute-icon">🔊</span><span class="btn-label-hide-sm" id="mute-label">音效開</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary 4 Game Mode Tabs -->
+    <nav class="mode-nav" aria-label="遊戲模式切換">
+      <button type="button" class="mode-tab active" data-tab="charades" id="tab-charades">
+        <span class="tab-emoji">🎭</span><span>超級比一比</span>
+      </button>
+      <button type="button" class="mode-tab" data-tab="quiz" id="tab-quiz">
+        <span class="tab-emoji">⚡</span><span>搶答擂台</span>
+      </button>
+      <button type="button" class="mode-tab" data-tab="wheel" id="tab-wheel">
+        <span class="tab-emoji">🎡</span><span>命運大轉盤</span>
+      </button>
+      <button type="button" class="mode-tab" data-tab="sfx" id="tab-sfx">
+        <span class="tab-emoji">🥁</span><span>爆笑音效牆</span>
+      </button>
+    </nav>
+
+    <!-- Global Team Scoreboard -->
+    <section class="scoreboard-bar" aria-label="全場分組計分板">
+      <div class="scoreboard-head">
+        <div class="scoreboard-title">
+          <span>🏆</span>
+          <span>全場分組計分板</span>
+        </div>
+        <div class="scoreboard-controls">
+          <button type="button" id="btn-edit-teams" class="mini-btn">✏️ 編輯隊伍</button>
+          <button type="button" id="btn-crown" class="mini-btn accent">👑 頒獎慶祝</button>
+          <button type="button" id="btn-reset-scores" class="mini-btn">↺ 歸零</button>
+        </div>
+      </div>
+      <div id="teams-grid" class="teams-grid"></div>
+    </section>
+
+    <main>
+      <!-- ===================================================
+           PANEL 1: 超級比一比 (Charades / Forehead Guess)
+           =================================================== -->
+      <section id="panel-charades" class="game-panel active" aria-labelledby="charades-heading">
+        <div class="stage-card">
+          <div class="section-header">
+            <div>
+              <h2 id="charades-heading">🎭 超級比一比（比手畫腳＆頭頂猜詞）</h2>
+              <p class="section-desc">點選想要的台灣味題庫（可混搭），支援「教室大螢幕」或「手機舉額頭」雙玩法！</p>
+            </div>
+            <button type="button" id="btn-toggle-custom" class="mini-btn">✏️ 自訂我的題庫</button>
+          </div>
+
+          <!-- Setup View -->
+          <div id="charades-setup">
+            <div id="pack-chips" class="chip-row" role="group" aria-label="選擇題庫"></div>
+
+            <!-- Collapsible Custom Pack Editor -->
+            <div id="custom-editor" class="custom-editor" hidden>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                <strong>✏️ 自訂題庫（每行一題，例如全班同學名字、專屬梗或單元詞彙）</strong>
+                <button type="button" id="btn-save-custom" class="mini-btn accent">💾 儲存題庫</button>
+              </div>
+              <textarea id="custom-words-input" placeholder="例如：&#10;體育老師吹哨子&#10;班長忘記帶課本&#10;阿嬤煮的滷肉飯"></textarea>
+            </div>
+
+            <div class="charades-setup-grid">
+              <div class="setting-group">
+                <label>⏱️ 每回合時間</label>
+                <div class="pill-options" id="charades-time-opts">
+                  <button type="button" class="opt-pill" data-sec="30">30 秒</button>
+                  <button type="button" class="opt-pill active" data-sec="60">60 秒</button>
+                  <button type="button" class="opt-pill" data-sec="90">90 秒</button>
+                  <button type="button" class="opt-pill" data-sec="120">120 秒</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label>🎯 得分記給哪一隊？</label>
+                <div class="pill-options" id="charades-team-opts"></div>
+              </div>
+
+              <div class="setting-group">
+                <label>💡 是否顯示動作提示</label>
+                <div class="pill-options" id="charades-hint-opts">
+                  <button type="button" class="opt-pill active" data-hint="show">顯示提示</button>
+                  <button type="button" class="opt-pill" data-hint="hide">純題目挑戰</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="charades-start-row">
+              <div id="charades-pool-info" class="charades-meta">已選題庫共 0 題</div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" id="btn-start-stage" class="btn btn-primary btn-lg">
+                  📺 開始大螢幕比一比
+                </button>
+                <button type="button" id="btn-start-forehead" class="btn btn-gold btn-lg">
+                  📱 手機舉額頭模式
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Stage View -->
+          <div id="charades-live" class="charades-live">
+            <div class="live-hud">
+              <div class="hud-badge">
+                <span>出戰：</span>
+                <strong id="live-team-name">珍奶戰隊</strong>
+                <span>｜本輪答對 <strong id="live-round-score">0</strong> 題</span>
+              </div>
+              <div id="live-timer" class="hud-timer">60</div>
+              <button type="button" id="btn-end-charades" class="mini-btn">⏹ 提早結束</button>
+            </div>
+
+            <div id="word-stage" class="word-stage">
+              <span id="word-cat-tag" class="word-category-tag">🏫 國小校園日常</span>
+              <div id="word-main" class="word-main">準備開始</div>
+              <div id="word-hint" class="word-hint"></div>
+            </div>
+
+            <div class="charades-action-grid">
+              <button type="button" id="btn-charades-pass" class="big-judge-btn pass">
+                <span>⏭ 跳過換題</span>
+                <span class="sub-tip">鍵盤 ← 或 P</span>
+              </button>
+              <button type="button" id="btn-charades-correct" class="big-judge-btn correct">
+                <span>⭕ 答對 +1 分！</span>
+                <span class="sub-tip">鍵盤 → 或 空白鍵</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Round Recap Summary -->
+          <div id="charades-summary" class="charades-summary">
+            <div class="summary-banner">
+              <div style="font-weight:800;font-size:1rem;color:var(--ink-muted);">⏰ 時間到！本回合爆笑戰績</div>
+              <div id="summary-score" class="summary-score">+0 分</div>
+              <div id="summary-team-msg" style="font-weight:800;margin-top:4px;"></div>
+            </div>
+            <div style="font-weight:800;font-size:0.92rem;color:var(--ink-muted);">本輪出現題目回顧（綠色＝答對、灰色＝跳過）：</div>
+            <div id="summary-list" class="summary-list"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+              <button type="button" id="btn-charades-again" class="btn btn-primary">🔄 換下一隊繼續玩</button>
+              <button type="button" id="btn-charades-back" class="btn btn-ghost">⚙️ 回題庫設定</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 2: 搶答擂台 (Quiz + Multi-Team Buzzer)
+           =================================================== -->
+      <section id="panel-quiz" class="game-panel" aria-labelledby="quiz-heading">
+        <div class="stage-card">
+          <div class="section-header">
+            <div>
+              <h2 id="quiz-heading">⚡ 搶答擂台（台灣快問快答＆拍桌搶答鈴）</h2>
+              <p class="section-desc">內建台灣校園、美食、流行歌接歌詞與過年冷知識，也能直接當 2～4 組搶答鈴！</p>
+            </div>
+            <div class="sub-switch" role="tablist">
+              <button type="button" class="sub-switch-btn active" id="sub-quiz-qa" data-sub="qa">🧠 台灣快問快答</button>
+              <button type="button" class="sub-switch-btn" id="sub-quiz-buzzer" data-sub="buzzer">🔴 多人拍桌搶答鈴</button>
+            </div>
+          </div>
+
+          <!-- Submode A: Quiz Machine -->
+          <div id="quiz-qa-view">
+            <div class="chip-row" id="quiz-cat-filters">
+              <button type="button" class="pack-chip selected" data-qcat="all">✨ 全部混搭</button>
+              <button type="button" class="pack-chip" data-qcat="🏫 國小校園">🏫 國小校園</button>
+              <button type="button" class="pack-chip" data-qcat="🧋 台灣美食">🧋 台灣美食</button>
+              <button type="button" class="pack-chip" data-qcat="🎵 流行金曲">🎵 流行金曲</button>
+              <button type="button" class="pack-chip" data-qcat="🧧 過年習俗">🧧 過年習俗</button>
+              <button type="button" class="pack-chip" data-qcat="🏃 體育＆趣聞">🏃 體育＆趣聞</button>
+            </div>
+
+            <div class="quiz-card">
+              <div class="quiz-top-meta">
+                <span id="quiz-cat-badge" class="quiz-cat">🏫 國小校園</span>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span id="quiz-progress" style="font-weight:800;font-size:0.86rem;color:var(--ink-muted);">第 1 題</span>
+                  <button type="button" id="btn-toggle-opts" class="mini-btn">🙈 隱藏選項（口頭搶答）</button>
+                </div>
+              </div>
+
+              <h3 id="quiz-question" class="quiz-question">題目載入中…</h3>
+
+              <div id="quiz-options-grid" class="quiz-options-grid"></div>
+
+              <div id="quiz-reveal-box" class="quiz-reveal-box">
+                <div id="quiz-reveal-ans" class="quiz-reveal-ans"></div>
+                <div id="quiz-reveal-fact" class="quiz-reveal-fact"></div>
+                <div class="award-row" id="quiz-award-row"></div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="btn-quiz-reveal" class="btn btn-gold">👁 揭曉答案</button>
+              <button type="button" id="btn-quiz-next" class="btn btn-cobalt btn-lg">➡️ 下一題</button>
+            </div>
+          </div>
+
+          <!-- Submode B: Multi-Team Buzzer -->
+          <div id="quiz-buzzer-view" class="buzzer-stage">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+              <span style="font-weight:800;font-size:0.9rem;color:var(--ink-muted);">
+                把平板／手機放中間，各組同時拍大按鈕搶答！（電腦鍵盤支援 A / L / G / J）
+              </span>
+              <button type="button" id="btn-buzzer-reset" class="btn btn-gold">🔄 開放下一輪搶答（空白鍵）</button>
+            </div>
+
+            <div id="buzzer-status" class="buzzer-status-banner">🟢 準備就緒！主持人唸完題目就用力拍！</div>
+
+            <div id="buzzer-grid" class="buzzer-grid"></div>
+
+            <div id="buzzer-judge-row" style="display:none;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" id="btn-buzzer-right" class="btn btn-pine btn-lg">⭕ 答對！該隊 +1 分</button>
+              <button type="button" id="btn-buzzer-wrong" class="btn btn-primary btn-lg">❌ 答錯逼逼！重新搶答</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 3: 命運大轉盤 (Spinning Wheel)
+           =================================================== -->
+      <section id="panel-wheel" class="game-panel" aria-labelledby="wheel-heading">
+        <div class="stage-card">
+          <div class="section-header">
+            <div>
+              <h2 id="wheel-heading">🎡 命運大轉盤（抽籤／懲罰／座號／吃什麼）</h2>
+              <p class="section-desc">物理減速轉盤搭配清脆木質棘輪聲效，支援一鍵生成班級座號與「抽過不重複」！</p>
+            </div>
+          </div>
+
+          <div id="wheel-presets" class="chip-row"></div>
+
+          <div class="wheel-layout">
+            <div class="wheel-stage">
+              <div class="wheel-wrap">
+                <div id="wheel-pointer" class="wheel-pointer" aria-hidden="true"></div>
+                <canvas id="wheel-canvas" width="400" height="400"></canvas>
+                <button type="button" id="btn-wheel-spin" class="wheel-center-btn">轉！</button>
+              </div>
+
+              <div class="wheel-result-box">
+                <div class="wheel-result-label">抽中結果</div>
+                <div id="wheel-result-text" class="wheel-result-text">按中間「轉！」試試手氣</div>
+              </div>
+
+              <div id="wheel-post-actions" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center;">
+                <button type="button" id="btn-wheel-spin-big" class="btn btn-pine">🎡 再轉一次！</button>
+                <button type="button" id="btn-wheel-remove-winner" class="btn btn-ghost" hidden>🗑️ 移除剛抽中項目</button>
+              </div>
+            </div>
+
+            <div class="wheel-side">
+              <div class="wheel-box">
+                <h3>🔢 班級座號快速產生器</h3>
+                <div class="seat-gen-row">
+                  <span>1 號 到</span>
+                  <input type="number" id="seat-count-input" min="2" max="45" value="28" aria-label="班級人數" />
+                  <span>號</span>
+                  <button type="button" id="btn-gen-seats" class="mini-btn accent">⚡ 套用座號</button>
+                </div>
+              </div>
+
+              <div class="wheel-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <h3 style="margin:0;">📝 轉盤內容（每行一格）</h3>
+                  <label class="toggle-check">
+                    <input type="checkbox" id="chk-wheel-no-repeat" />
+                    <span>抽過自動移除</span>
+                  </label>
+                </div>
+                <textarea id="wheel-items-input" class="wheel-textarea" aria-label="轉盤項目清單"></textarea>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;">
+                  <span id="wheel-count-label" style="font-size:0.82rem;font-weight:700;color:var(--ink-muted);">共 0 格</span>
+                  <button type="button" id="btn-wheel-shuffle" class="mini-btn">🔀 洗牌順序</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 4: 爆笑綜藝音效牆 (Soundboard)
+           =================================================== -->
+      <section id="panel-sfx" class="game-panel" aria-labelledby="sfx-heading">
+        <div class="stage-card">
+          <div class="section-header">
+            <div>
+              <h2 id="sfx-heading">🥁 爆笑綜藝音效牆（一按全場笑翻）</h2>
+              <p class="section-desc">100% 離線合成、零延遲秒響！誰講冷笑話馬上補一顆打鼓聲，電腦還可用數字鍵 1～0 快速按！</p>
+            </div>
+            <div class="volume-bar">
+              <span>🔊 音量</span>
+              <input type="range" id="sfx-volume" min="0" max="100" value="85" aria-label="音效音量" />
+              <span id="sfx-vol-num">85%</span>
+            </div>
+          </div>
+
+          <div id="sfx-grid" class="sfx-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Floating Quick SFX Dock (always handy while playing other games) -->
+  <div class="quick-sfx-dock" aria-label="隨手音效補刀快捷列">
+    <span class="dock-label">🎛️ 補刀音效</span>
+    <button type="button" class="dock-btn" data-sfx="correct">🎉 叮咚</button>
+    <button type="button" class="dock-btn" data-sfx="wrong">❌ 逼逼</button>
+    <button type="button" class="dock-btn" data-sfx="badum">🥁 冷笑話</button>
+    <button type="button" class="dock-btn" data-sfx="sad">🎺 登登登</button>
+    <button type="button" class="dock-btn" data-sfx="applause">👏 掌聲</button>
+    <button type="button" class="dock-btn" data-sfx="whistle">📢 哨音</button>
+    <button type="button" class="dock-btn" data-sfx="cny">🧧 咚咚鏘</button>
+  </div>
+
+  <!-- Fullscreen Forehead Charades Overlay -->
+  <div id="forehead-overlay" class="forehead-overlay" role="dialog" aria-modal="true" aria-label="手機舉額頭猜詞模式">
+    <div class="forehead-top">
+      <div style="font-weight:900;">
+        <span id="fh-team">珍奶戰隊</span>｜得分 <strong id="fh-score">0</strong>
+      </div>
+      <div id="fh-timer" class="hud-timer" style="font-size:1.5rem;padding:4px 14px;">60</div>
+      <button type="button" id="btn-fh-exit" class="mini-btn">✕ 結束</button>
+    </div>
+    <div class="forehead-split">
+      <button type="button" id="fh-zone-pass" class="forehead-zone left">
+        <span>👈 點左半邊：跳過</span>
+      </button>
+      <button type="button" id="fh-zone-correct" class="forehead-zone right">
+        <span>點右半邊：答對 +1 👉</span>
+      </button>
+      <div class="forehead-center-word">
+        <span id="fh-cat" class="word-category-tag">🏫 國小校園日常</span>
+        <div id="fh-word" class="word-main">準備開始</div>
+        <div id="fh-hint" class="word-hint"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Teams Modal -->
+  <div id="team-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="team-modal-title">
+    <div class="modal-card">
+      <h3 id="team-modal-title">✏️ 編輯參賽隊伍（2～6 隊）</h3>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <button type="button" id="btn-add-team" class="mini-btn accent">＋ 新增一隊</button>
+        <button type="button" id="btn-preset-class" class="mini-btn">🏫 改第一～四組</button>
+        <button type="button" id="btn-preset-tw" class="mini-btn">🧋 台灣味隊名</button>
+      </div>
+      <div id="team-edit-list" class="team-edit-list"></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" id="btn-close-team-modal" class="btn btn-ghost">取消</button>
+        <button type="button" id="btn-save-teams" class="btn btn-pine">💾 儲存隊伍</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
